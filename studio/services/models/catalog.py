@@ -25,6 +25,7 @@ from .paths import (
     HEAD_DETECTOR_REVISION,
     HEAD_DETECTOR_SHA256,
     HEAD_DETECTOR_SIZE,
+    PIXAI_FILES,
     TAEFLUX_FILES,
     TAEFLUX_REPO,
     UPSCALER_EXTS,
@@ -37,6 +38,7 @@ from .paths import (
     head_detector_dir,
     head_detector_target,
     models_root,
+    pixai_target_dir,
     selected_head_detector,
     selected_upscaler,
     taeflux_dir,
@@ -77,6 +79,11 @@ _EVAL_SIZE_ESTIMATES = {
     "ccip-caformer_b36-24": 384_000_000,
 }
 
+# PixAI Tagger 内置来源的下载体积（model.onnx 982 MB + config.json 0.7 MB，HF API 实测）。
+_PIXAI_SIZE_ESTIMATES = {
+    "nocturna/pixai-tagger-v1.0-onnx": 982_800_000,
+}
+
 # CCIP 变体的 3 个必备文件（齐全才算已下载）。
 _CCIP_FILES = ("model_feat.onnx", "model_metrics.onnx", "metrics.json")
 
@@ -111,6 +118,7 @@ def build_catalog(root: Optional[Path] = None) -> dict[str, Any]:
 
     cl_cfg = _secrets.cltagger
     wd14_cfg = _secrets.wd14
+    pixai_cfg = _secrets.pixai
     eval_cfg = _secrets.eval_metrics
     src_cfg = _secrets.download_sources
     source_cfg = _secrets.model_sources
@@ -262,6 +270,19 @@ def build_catalog(root: Optional[Path] = None) -> dict[str, Any]:
             is_current=value == wd14_cfg.model_id,
         )
 
+    def _pixai_row(kind: str, value: str) -> dict[str, Any]:
+        target = pixai_target_dir(r, value)
+        files = [{"name": f, **_file_status(target / f)} for f in PIXAI_FILES]
+        return _source_row(
+            kind=kind, value=value,
+            download_id="pixai" if kind != "local" else None,
+            exists=all(f["exists"] for f in files),
+            size=sum(f["size"] for f in files),
+            files=files,
+            size_estimate=_PIXAI_SIZE_ESTIMATES.get(value, 0),
+            is_current=value == pixai_cfg.model_id,
+        )
+
     def _eval_row(domain: str, em_kind: str, kind: str, value: str) -> dict[str, Any]:
         if em_kind == "ccip":
             target = ccip_model_dir(r, value)
@@ -300,6 +321,10 @@ def build_catalog(root: Optional[Path] = None) -> dict[str, Any]:
         "wd14": (
             [_wd14_row("preset", m) for m in secrets.DEFAULT_WD14_MODELS]
             + _user_rows("wd14", _wd14_row)
+        ),
+        "pixai": (
+            [_pixai_row("preset", secrets.DEFAULT_PIXAI_MODEL)]
+            + _user_rows("pixai", _pixai_row)
         ),
     }
     _eval_defaults = {
@@ -686,6 +711,13 @@ def build_catalog(root: Optional[Path] = None) -> dict[str, Any]:
             "current_tag_mapping_path": cl_cfg.tag_mapping_path,
             "variants": cl_variants,
         },
+        "pixai": {
+            "id": "pixai",
+            "name": "PixAI Tagger",
+            "description": "PixAI Tagger v1.0 ONNX 打标（社区导出）",
+            "repo": pixai_cfg.model_id,
+            "current_model_id": pixai_cfg.model_id,
+        },
         "eval_metrics": {
             "id": "eval_metrics",
             "name": "评估指标模型",
@@ -736,6 +768,7 @@ def build_catalog(root: Optional[Path] = None) -> dict[str, Any]:
                 "available": ["huggingface", "modelscope"],
             },
             "cltagger": {"current": "huggingface", "available": ["huggingface"]},
+            "pixai": {"current": "huggingface", "available": ["huggingface"]},
             "taeflux": {"current": "huggingface", "available": ["huggingface"]},
         },
         "downloads": get_status_snapshot(),

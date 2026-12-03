@@ -41,6 +41,7 @@ export type Section =
   | 'llm_tagger'
   | 'wd14'
   | 'cltagger'
+  | 'pixai'
   | 'models'
   | 'queue'
   | 'generate'
@@ -90,6 +91,7 @@ export const TAB_SECTIONS: Record<Tab, { id: string; labelKey: string }[]> = {
     { id: 'llm-tagger', labelKey: 'settings.llmTagger' },
     { id: 'wd14', labelKey: 'settings.wd14' },
     { id: 'cltagger', labelKey: 'settings.clTagger' },
+    { id: 'pixai', labelKey: 'settings.pixai.sectionTitle' },
     { id: 'tag-dictionary', labelKey: 'settings.tagDictionary.title' },
   ],
   training: [
@@ -244,6 +246,21 @@ export const EMPTY: Secrets = {
     blacklist_tags: [],
     batch_size: 8,
   },
+  pixai: {
+    model_id: 'nocturna/pixai-tagger-v1.0-onnx',
+    threshold_general: 0.17,
+    threshold_character: 0.27,
+    threshold_copyright: 0.24,
+    threshold_style: 0.15,
+    threshold_meta: 0.17,
+    threshold_rating: 0.41,
+    add_copyright_tag: true,
+    add_style_tag: false,
+    add_meta_tag: false,
+    add_rating_tag: false,
+    blacklist_tags: [],
+    batch_size: 4,
+  },
   models: { root: null, selected: { anima: '1.0', krea2: 'raw', moss: 'base_int8' }, selected_anima: '1.0', custom_anima_paths: [], selected_upscaler: '4x-AnimeSharp', selected_head_detector: 'builtin', auto_sync_paths: true },
   queue: { light_tasks_during_train: true },
   generate: { preview_every_n_steps: 3, attention_backend: 'auto', vae_precision: 'bf16', lora_merge_precision: 'fp32', idle_timeout_minutes: 10, save_test_images: false, vram_policy: 'auto', ram_guard: false, blocks_to_swap: 0, task_timeout_minutes: 0, lora_catalog_dirs: [] },
@@ -275,7 +292,20 @@ export const MODEL_DESCRIPTION_KEYS: Record<string, string> = {
   moss_vae: 'settings.modelDescriptions.mossVae',
   wd14: 'settings.modelDescriptions.wd14',
   cltagger: 'settings.modelDescriptions.cltagger',
+  pixai: 'settings.modelDescriptions.pixai',
 }
+
+/** PixAI 六类阈值（顺序 = 模型输出 tags_split 顺序）。设置页 / 打标页共用。 */
+export const PIXAI_THRESHOLD_FIELDS = [
+  { key: 'threshold_general', labelKey: 'settings.fieldThresholdGeneral' },
+  { key: 'threshold_character', labelKey: 'settings.fieldThresholdCharacter' },
+  { key: 'threshold_copyright', labelKey: 'settings.pixai.thresholdCopyright' },
+  { key: 'threshold_style', labelKey: 'settings.pixai.thresholdStyle' },
+  { key: 'threshold_meta', labelKey: 'settings.pixai.thresholdMeta' },
+  { key: 'threshold_rating', labelKey: 'settings.pixai.thresholdRating' },
+] as const
+
+export type PixAIThresholdKey = (typeof PIXAI_THRESHOLD_FIELDS)[number]['key']
 
 export const UPSCALER_DESCRIPTION_KEYS: Record<string, string> = {
   '4x-AnimeSharp': 'settings.upscalerDescriptions.animeSharp',

@@ -483,6 +483,33 @@ class CLTaggerConfig(BaseModel):
     batch_size: int = 8
 
 
+# PixAI Tagger v1.0 默认来源：社区 ONNX 导出（官方仓库只有 transformers 权重）。
+DEFAULT_PIXAI_MODEL = "nocturna/pixai-tagger-v1.0-onnx"
+
+
+class PixAIConfig(BaseModel):
+    """PixAI Tagger v1.0（30,877 tag，六类）。
+
+    阈值默认值 = 官方 config.json 的 `category_best_threshold`。General /
+    Character 恒参与；Copyright / Style（画师）/ Meta / Rating 按开关 gate，
+    口径与 CLTagger 一致：默认只带作品名，画师与元信息不进 caption。
+    """
+    model_id: str = DEFAULT_PIXAI_MODEL
+    threshold_general: float = 0.17
+    threshold_character: float = 0.27
+    threshold_copyright: float = 0.24
+    threshold_style: float = 0.15
+    threshold_meta: float = 0.17
+    threshold_rating: float = 0.41
+    add_copyright_tag: bool = True
+    add_style_tag: bool = False
+    add_meta_tag: bool = False
+    add_rating_tag: bool = False
+    blacklist_tags: list[str] = Field(default_factory=list)
+    # 1008px 输入，单张激活比 WD14（448px）大 5 倍，默认 batch 比 WD14 小。
+    batch_size: int = 4
+
+
 class QueueConfig(BaseModel):
     """队列调度策略（R-1 资源档位模型，docs/design/queue-resource-model-0.17.md）。
 
@@ -750,7 +777,7 @@ class SourceCandidate(BaseModel):
 # （文件名语义 + 扫盘兜底）与主模型族（families 注册表在 services 层，
 # 解析回退逻辑健全）不在此列，其候选完全由端点维护。
 MODEL_SOURCE_REPO_DOMAINS: tuple[str, ...] = (
-    "wd14", "cltagger", "eval_clip", "eval_dino", "eval_ccip",
+    "wd14", "cltagger", "pixai", "eval_clip", "eval_dino", "eval_ccip",
 )
 
 
@@ -787,6 +814,7 @@ class Secrets(BaseModel):
     llm_tagger: LLMTaggerConfig = Field(default_factory=LLMTaggerConfig)
     wd14: WD14Config = Field(default_factory=WD14Config)
     cltagger: CLTaggerConfig = Field(default_factory=CLTaggerConfig)
+    pixai: PixAIConfig = Field(default_factory=PixAIConfig)
     models: ModelsConfig = Field(default_factory=ModelsConfig)
     queue: QueueConfig = Field(default_factory=QueueConfig)
     generate: GenerateConfig = Field(default_factory=GenerateConfig)
@@ -874,6 +902,7 @@ class Secrets(BaseModel):
         selected_by_domain: dict[str, tuple[str, tuple[str, ...]]] = {
             "wd14": (self.wd14.model_id, DEFAULT_WD14_MODELS),
             "cltagger": (self.cltagger.model_id, (cltagger_official,)),
+            "pixai": (self.pixai.model_id, (DEFAULT_PIXAI_MODEL,)),
             "eval_clip": (
                 self.eval_metrics.clip_model_name,
                 (str(EvalMetricModelsConfig.model_fields["clip_model_name"].default),),

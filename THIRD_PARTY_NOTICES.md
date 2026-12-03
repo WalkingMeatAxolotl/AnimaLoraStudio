@@ -128,6 +128,16 @@
   - `runtime/training/families/moss/comfy_forward.py` — `rms_adaln`、
     `rms_rope_split_half` 的 eager 实现（`backends/eager/adaln.py`、`rope.py`）
 
+### pixai-labs PixAI Tagger v1.0 (Apache-2.0)
+
+- **来源**：[`pixai-labs/pixai-tagger-v1.0`](https://huggingface.co/pixai-labs/pixai-tagger-v1.0)
+  随权重发布的 `tagger_pipeline.py`
+- **许可**：Apache-2.0（模型卡；本仓库附 `LICENSE-APACHE`）
+- **涉及文件**：
+  - `studio/services/tagging/pixai.py` — 预处理按 `rescale_pad` / `RescalePadProcessor`
+    用 PIL + numpy 改写（白底合成、等比缩放、居中黑边、归一化）；阈值规则对照
+    `TaggerPipeline`。权重不随仓库分发，运行时从 Hugging Face 下载
+
 ### Alibaba Wan2.1 VAE（请再次确认上游许可）
 
 - **来源**：[`Wan-Video/Wan2.1`](https://github.com/Wan-Video/Wan2.1) 的 VAE 实现（与

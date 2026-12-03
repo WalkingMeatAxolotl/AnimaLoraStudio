@@ -1178,7 +1178,7 @@
     "modelscopeTokenHelp": "公开模型不用填；私有仓库或限速时需要。",
     "modelscopeInstallHelp": "使用前请先 <code>pip install modelscope</code> 安装命令行工具。",
     "lightTasksDuringTrain": "训练时允许轻量任务并行",
-    "lightTasksDuringTrainHelp": "轻量任务指打标（WD14 / CLTagger 推理）、超分预处理、正则集构建和评估指标计算，只加载数百 MB 的小模型。默认开启：训练（或出图等独占 GPU 的任务）运行时它们照常并行。关闭后轻量任务改为等独占任务结束再跑。重量级任务（训练 / 测试出图 / 评估出图，底模级显存）之间永远互斥排队，不受此开关影响。下载是纯 IO，始终并行。",
+    "lightTasksDuringTrainHelp": "轻量任务指打标（WD14 / CLTagger / PixAI 推理）、超分预处理、正则集构建和评估指标计算，只加载数百 MB 的小模型。默认开启：训练（或出图等独占 GPU 的任务）运行时它们照常并行。关闭后轻量任务改为等独占任务结束再跑。重量级任务（训练 / 测试出图 / 评估出图，底模级显存）之间永远互斥排队，不受此开关影响。下载是纯 IO，始终并行。",
     "enableWandb": "启用 WandB",
     "enableWandbHint": "打开后所有训练任务都会写入 W&B；不再占用训练配置字段",
     "wandbPreset": "配置预设",
@@ -1314,7 +1314,8 @@
       "mossTextEncoderBf16": "官方 bf16 文本编码器",
       "mossVae": "FLUX.2 VAE",
       "wd14": "SmilingWolf 系列 ONNX 打标模型",
-      "cltagger": "cella110n CLTagger ONNX"
+      "cltagger": "cella110n CLTagger ONNX",
+      "pixai": "PixAI Tagger v1.0 ONNX 打标（社区导出）"
     },
     "upscalerDescriptions": {
       "animeSharp": "二次元线稿/扁色友好（Kim2091, ESRGAN-RRDB）",
@@ -1333,12 +1334,12 @@
     "cudaLoadFailed": "CUDA 加载失败",
     "restartStudioRequired": "需重启 Studio",
     "gpuRunningCpuEp": "GPU 但跑 CPU EP",
-    "sharedByWd14ClTagger": "打标推理引擎（WD14 / CLTagger）",
+    "sharedByWd14ClTagger": "打标推理引擎（WD14 / CLTagger / PixAI）",
     "notInstalledParen": "（未安装）",
     "notInstalledShort": "未安装",
     "torchCudaMajor": "torch CUDA",
     "ortCudaMismatch": "已装 onnxruntime 的 CUDA 大版本与 torch 不一致，重装时会按 torch 版本自动选 cu12/cu13 build",
-    "onnxCpuEpWarning": "检测到 NVIDIA GPU 但 onnxruntime 只有 CPU EP — WD14 / CLTagger 会跑得很慢。展开「候选」装 DirectML（Windows 推荐，跨厂商）或 CUDA 版本。",
+    "onnxCpuEpWarning": "检测到 NVIDIA GPU 但 onnxruntime 只有 CPU EP — WD14 / CLTagger / PixAI 会跑得很慢。展开「候选」装 DirectML（Windows 推荐，跨厂商）或 CUDA 版本。",
     "onnxNotInstalledHintGpu": "未安装。点下面「自动检测 + 装合适的包」按平台装最佳包（Windows + GPU → DirectML；Linux + GPU → CUDA）。",
     "onnxNotInstalledHintCpu": "未安装。点下面「自动检测 + 装合适的包」会装 CPU 版本（未检测到 NVIDIA GPU）。",
     "cudaEpFailedCpu": "CUDA EP 加载失败，已降级到 CPU。",
@@ -1629,14 +1630,24 @@
     "llmPresetImportInvalid": "导入失败：不是有效的 LLM 预设文件",
     "torchHelpBrief": "PyTorch 是训练与出图的计算引擎；CUDA 版才能用 GPU，CPU 版会慢数十倍。",
     "flashAttnHelpBrief": "更快的 attention 实现，训练与出图均可选用；需要与 Python / PyTorch / CUDA 精确匹配的预编译 wheel。",
-    "onnxHelpBrief": "WD14 / CLTagger 打标使用的推理引擎；CUDA 或 DirectML 包可启用 GPU 加速。",
+    "onnxHelpBrief": "WD14 / CLTagger / PixAI 打标使用的推理引擎；CUDA 或 DirectML 包可启用 GPU 加速。",
     "wheelMatchTags": "匹配环境",
     "cuBuildDesc": "CUDA {{ver}} 构建",
     "cpuBuildDesc": "无 NVIDIA GPU 的机器用",
     "variantCurrent": "当前",
     "manualVariantToggle": "手动选择指定版本",
     "driverCudaSupport": "支持 CUDA ≤ {{ver}}",
-    "cudaNotInUse": "未启用"
+    "cudaNotInUse": "未启用",
+    "pixai": {
+      "sectionTitle": "PixAI Tagger",
+      "candidateHelp": "PixAI Tagger v1.0 的 ONNX 导出（约 1 GB，30,877 个 tag，含作品 / 画师 / 元信息类别）。默认来源是社区导出 nocturna/pixai-tagger-v1.0-onnx（官方 pixai-labs 仓库只提供 PyTorch 权重）。也可以添加同结构（model.onnx + config.json）的其他仓库或本地目录。",
+      "styleHelp": "PixAI 的 style 类别即画师名，开启后会把识别到的画师写进 caption。",
+      "batchSizeHint": "GPU 推理一批塞几张；输入 1008px，像素数约为 WD14 的 5 倍，显存占用更高。CPU 自动降到 1",
+      "thresholdCopyright": "作品阈值",
+      "thresholdStyle": "画师阈值",
+      "thresholdMeta": "元数据阈值",
+      "thresholdRating": "分级阈值"
+    }
   },
   "monitor": {
     "taskLabel": "任务",
@@ -2505,7 +2516,7 @@
     },
     "tag": {
       "title": "自动打标",
-      "subtitle": "WD14 / CLTagger 本地推理，或远程 LLM 视觉打标"
+      "subtitle": "WD14 / CLTagger / PixAI 本地推理，或远程 LLM 视觉打标"
     },
     "reg": {
       "title": "正则集（可选）",
@@ -2732,7 +2743,12 @@
     "scopeValidation": "验证集",
     "llmEditPreset": "编辑预设…",
     "llmPresetScopeHint": "此处选择只对本次打标生效，不改全局默认。要改全局默认或编辑预设内容，点「编辑预设…」。",
-    "llmNoModel": "未设置模型"
+    "llmNoModel": "未设置模型",
+    "taggerPixai": "PixAI Tagger（本地 ONNX）",
+    "taggerPixaiShort": "PixAI",
+    "pixaiDesc": "PixAI Tagger v1.0 本地推理：词表约 3 万、数据截至 2026-05，能识别作品名；输入 1008px，建议用 GPU",
+    "pixaiLoading": "加载 PixAI Tagger 默认参数...",
+    "pixaiExtraTagsHint": "artist 对应 PixAI 的 style 类别（画师名）。每类的阈值在下方单独设置"
   },
   "presets": {
     "loadSchemaFailed": "schema 加载失败: {{error}}",

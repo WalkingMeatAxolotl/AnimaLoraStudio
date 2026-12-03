@@ -138,7 +138,7 @@ tags: ["looking at viewer", "smile", "standing"]
 落盘格式跟着打标产物走，不再单独选择输出格式：
 
 - **LLM 打标器 + JSON 输出预设**（如 `general_json` / `style_json`）→ 生成符合此格式的 `.json` 文件
-- **本地打标器**（wd14 / CLTagger）与 **LLM 文本预设** → 生成 `.txt` 文件（触发词 prepend 在第一位）
+- **本地打标器**（wd14 / CLTagger / PixAI Tagger）与 **LLM 文本预设** → 生成 `.txt` 文件（触发词 prepend 在第一位）
 - 图片已有 `.json` 且选择了实际重打标时，会更新其中的 `tags` 数组并保留其余字段（含 `meta.trigger`），不改变文件格式
 
 页面默认跳过已有caption，因此跳过的文件也不会补写或替换触发词。导入人工caption后，先在标签编辑检查trigger；不要为补trigger无意覆盖整份描述。

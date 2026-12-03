@@ -210,6 +210,7 @@ def _validate_candidate(domain: str, cand: "secrets.SourceCandidate") -> None:
     """简单校验（D3）：格式 / 存在性 / 域结构；运行时报错兜底。"""
     from ...services.models.families import FAMILY_ASSETS
     from ...services.models.paths import (
+        PIXAI_FILES,
         UPSCALER_EXTS,
         WD14_FILES,
         head_detector_custom_target,
@@ -262,6 +263,8 @@ def _validate_candidate(domain: str, cand: "secrets.SourceCandidate") -> None:
     p = Path(cand.path).expanduser()
     if domain == "wd14":
         _require_dir_with(p, WD14_FILES)
+    elif domain == "pixai":
+        _require_dir_with(p, PIXAI_FILES)
     elif domain in ("eval_clip", "eval_dino"):
         _require_dir_with(p, ("config.json",))
     elif domain == "eval_ccip":
@@ -308,6 +311,8 @@ def _selected_value_reset(domain: str, removed: "secrets.SourceCandidate") -> di
     removed_value = removed.repo if removed.kind == "download" else removed.path
     if domain == "wd14" and s.wd14.model_id == removed_value:
         return {"wd14": {"model_id": secrets.DEFAULT_WD14_MODELS[0]}}
+    if domain == "pixai" and s.pixai.model_id == removed_value:
+        return {"pixai": {"model_id": secrets.DEFAULT_PIXAI_MODEL}}
     if domain == "cltagger":
         # download=fork repo（比 model_id）；local=双文件（比 model_path）
         is_current = (
@@ -385,6 +390,7 @@ def remove_model_source(
     """移除一条候选（只移出列表，不动磁盘文件），返回新 catalog。
 
     被移除的候选正是当前选中时，选中值回退该 domain 默认（wd14 首个内置 /
+    pixai 默认社区 ONNX /
     eval schema 默认 / cltagger 官方 preset / upscaler 默认 / 主模型族最新
     官方 variant）——与「注销本地主模型回退 latest」的现状语义一致。
     """

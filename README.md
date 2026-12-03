@@ -12,7 +12,7 @@
 
 - **一站式流水线**：Booru 抓图 / 筛选 / 预处理（去重·放大·裁剪·涂抹·[自动头部遮罩](docs/user-guide/auto-head-mask.md)）/ 打标 / 正则集 / 训练 / 出图测试，全在一个浏览器面板，Stepper 引导。
 - **三模型族**：Anima、Krea 2 与 MOSS-Image 共用同一套流程；训练配置里一键切换模型族（权重路径与族默认值自动重算、逐项确认后生效），参数选项按族过滤，同一项目可并存多族版本。
-- **三种打标器**：WD14、CLTagger（本地 ONNX）、LLM（OpenAI 兼容，长 caption）；触发词填一次自动注入每张 caption。
+- **四种打标器**：WD14、CLTagger、PixAI Tagger（本地 ONNX）、LLM（OpenAI 兼容，长 caption）；触发词填一次自动注入每张 caption。
 - **LLM 配置独立管理**：预设、普通设置与凭证分开存储，支持内置模板覆盖、原子写入与备份保护；已排队的 LLM 打标任务冻结预设配方。
 - **Booru 抓图集成**：原生 Gelbooru / Danbooru（Cloudflare 兼容 UA、速率限制、账号认证）。
 - **正则集自动生成**：训练集 tag 分布反向搜 + 长宽比聚类，或底模 AI 先验出图（无需 LoRA）。

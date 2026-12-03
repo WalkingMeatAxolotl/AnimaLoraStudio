@@ -426,6 +426,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "zh": "下载 WD14 {model_id} → {target}",
         "en": "Downloading WD14 {model_id} → {target}",
     },
+    "download.pixai": {
+        "zh": "下载 PixAI Tagger {model_id} → {target}",
+        "en": "Downloading PixAI Tagger {model_id} → {target}",
+    },
     "download.wd14_via_ms": {
         "zh": "下载 WD14 {model_id}（经 ModelScope：{ms_repo}）→ {target}",
         "en": "Downloading WD14 {model_id} (via ModelScope: {ms_repo}) → {target}",

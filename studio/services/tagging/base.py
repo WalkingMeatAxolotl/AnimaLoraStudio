@@ -51,6 +51,7 @@ class Tagger(Protocol):
 _TAGGER_SPEC: dict[str, tuple[str, str, bool]] = {
     "wd14": ("studio.services.tagging.wd14", "WD14Tagger", True),
     "cltagger": ("studio.services.tagging.cltagger", "CLTagger", True),
+    "pixai": ("studio.services.tagging.pixai", "PixAITagger", True),
     "joycaption": ("studio.services.tagging.joycaption", "JoyCaptionTagger", False),
     "llm": ("studio.services.tagging.llm", "LLMTagger", True),
 }

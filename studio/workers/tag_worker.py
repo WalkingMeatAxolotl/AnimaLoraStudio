@@ -2,7 +2,7 @@
 
 `python -m studio.workers.tag_worker --job-id N`。读 `project_jobs.params`：
     {
-      "tagger": "wd14" | "cltagger" | "joycaption",
+      "tagger": "wd14" | "cltagger" | "pixai" | "joycaption",
       "version_id": int,
       "on_existing": "overwrite"|"skip"|"append",  # 默认 "overwrite"
       "<tagger>_overrides": {...}     # 可选；本次任务对全局 settings 的覆盖

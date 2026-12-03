@@ -47,6 +47,21 @@ vi.mock('../../../lib/SettingsData', () => {
       add_quality_tag: false,
       blacklist_tags: [],
     },
+    pixai: {
+      model_id: 'nocturna/pixai-tagger-v1.0-onnx',
+      threshold_general: 0.17,
+      threshold_character: 0.27,
+      threshold_copyright: 0.24,
+      threshold_style: 0.15,
+      threshold_meta: 0.17,
+      threshold_rating: 0.41,
+      add_copyright_tag: true,
+      add_style_tag: false,
+      add_meta_tag: false,
+      add_rating_tag: false,
+      blacklist_tags: [],
+      batch_size: 4,
+    },
     llm_tagger: {
       current_preset: 'builtin-default',
       presets: [{
@@ -315,6 +330,35 @@ describe('Tagging workspace contracts', () => {
     expect(screen.getByRole('option', { name: 'CLTagger (local ONNX)' })).toHaveValue('cltagger')
     expect(screen.getByRole('option', { name: 'LLM (OpenAI-compatible, including JoyCaption presets)' })).toHaveValue('llm')
     expect(tagger).toHaveValue('wd14')
+  })
+
+  it('PixAI sends only changed fields as pixai_overrides and checks availability by name', async () => {
+    const user = userEvent.setup()
+    renderPage(makeVersion({
+      stats: {
+        train_image_count: 0,
+        tagged_image_count: 0,
+        validation_image_count: 0,
+        validation_tagged_count: 0,
+        train_folders: [],
+      },
+    }))
+    await ready()
+
+    await user.selectOptions(screen.getByRole('combobox', { name: '打标器' }), 'pixai')
+    await waitFor(() => expect(api.checkTagger).toHaveBeenLastCalledWith('pixai', undefined))
+    const general = await screen.findByRole('spinbutton', { name: '通用阈值' })
+    expect(general).toHaveValue(0.17)
+    await user.clear(general)
+    await user.type(general, '0.3')
+
+    await user.click(await ready())
+    await waitFor(() => expect(api.startTag).toHaveBeenCalledWith(7, 11, expect.objectContaining({
+      tagger: 'pixai',
+      pixai_overrides: { threshold_general: 0.3 },
+      wd14_overrides: undefined,
+      cltagger_overrides: undefined,
+    })))
   })
 })
 

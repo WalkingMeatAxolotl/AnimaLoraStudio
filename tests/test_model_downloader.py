@@ -1397,3 +1397,50 @@ def test_delete_asset_rejects_running_download(tmp_path, monkeypatch):
     finally:
         with dl._LOCK:
             dl._DOWNLOADS.pop("krea2_main:raw", None)
+
+
+def test_trigger_pixai_dispatches_to_download(
+    tmp_path: "Path", monkeypatch: pytest.MonkeyPatch
+) -> None:
+    captured: dict = {}
+
+    def fake_start(key, fn):
+        captured["key"] = key
+        captured["ok"] = fn(lambda _l: None)
+
+    def fake_flat(repo, filename, target, *, on_log=print):
+        captured.setdefault("files", []).append((repo, filename, target))
+        return True
+
+    monkeypatch.setattr("studio.services.models.downloader.models_root", lambda: tmp_path)
+    monkeypatch.setattr("studio.services.models.downloader.start_download_async", fake_start)
+    monkeypatch.setattr("studio.services.models.sources.download_flat", fake_flat)
+
+    key = model_downloader.trigger("pixai", "nocturna/pixai-tagger-v1.0-onnx")
+    assert key == "pixai:nocturna/pixai-tagger-v1.0-onnx"
+    assert captured["ok"] is True
+    target = tmp_path / "pixai" / "nocturna_pixai-tagger-v1.0-onnx"
+    assert captured["files"] == [
+        ("nocturna/pixai-tagger-v1.0-onnx", "model.onnx", target / "model.onnx"),
+        ("nocturna/pixai-tagger-v1.0-onnx", "config.json", target / "config.json"),
+    ]
+    with pytest.raises(ValueError):
+        model_downloader.trigger("pixai")
+
+
+def test_delete_asset_pixai_removes_dir_and_refuses_local(tmp_path, monkeypatch):
+    from studio.services import models as m
+    from studio.services.models import downloader as dl
+
+    monkeypatch.setattr(dl, "models_root", lambda: tmp_path)
+    d = tmp_path / "pixai" / "nocturna_pixai-tagger-v1.0-onnx"
+    d.mkdir(parents=True)
+    (d / "model.onnx").write_bytes(b"w")
+    m.delete_asset("pixai", "nocturna/pixai-tagger-v1.0-onnx")
+    assert not d.exists()
+
+    local = tmp_path / "my-local-pixai"
+    local.mkdir()
+    with pytest.raises(ValueError):
+        m.delete_asset("pixai", str(local))
+    assert local.exists()
