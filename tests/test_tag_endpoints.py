@@ -223,6 +223,26 @@ def test_start_tag_with_cltagger_overrides(client: TestClient) -> None:
     }
 
 
+def test_start_tag_with_pixai_overrides(client: TestClient) -> None:
+    """pixai_overrides 走通用 `<name>_overrides` 通道，只保留实际填写的字段。"""
+    import json as _json
+    pid, vid = _make(client)
+    r = client.post(
+        f"/api/projects/{pid}/versions/{vid}/tag",
+        json={
+            "tagger": "pixai",
+            "pixai_overrides": {
+                "threshold_copyright": 0.3,
+                "add_style_tag": True,
+                "model_id": None,
+            },
+        },
+    )
+    assert r.status_code == 200, r.text
+    params = _json.loads(r.json()["params"])
+    assert params["pixai_overrides"] == {"threshold_copyright": 0.3, "add_style_tag": True}
+
+
 def test_start_tag_with_llm_overrides(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

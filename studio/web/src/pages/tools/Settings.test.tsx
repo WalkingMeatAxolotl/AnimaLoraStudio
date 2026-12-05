@@ -147,6 +147,21 @@ const initialServerState = {
     blacklist_tags: [],
     batch_size: 8,
   },
+  pixai: {
+    model_id: 'nocturna/pixai-tagger-v1.0-onnx',
+    threshold_general: 0.17,
+    threshold_character: 0.27,
+    threshold_copyright: 0.24,
+    threshold_style: 0.15,
+    threshold_meta: 0.17,
+    threshold_rating: 0.41,
+    add_copyright_tag: true,
+    add_style_tag: false,
+    add_meta_tag: false,
+    add_rating_tag: false,
+    blacklist_tags: [],
+    batch_size: 4,
+  },
   models: { root: null, selected: { anima: '1.0', krea2: 'raw' }, selected_anima: '1.0', custom_anima_paths: [], selected_upscaler: '4x-AnimeSharp', selected_head_detector: 'builtin', auto_sync_paths: true },
   queue: { light_tasks_during_train: true },
   download_source: 'huggingface',
@@ -310,11 +325,13 @@ const emptyModelsCatalog = {
     upscaler: { current: 'huggingface', available: ['huggingface', 'modelscope'] },
     head_detector: { current: 'modelscope', available: ['huggingface', 'modelscope'] },
     cltagger: { current: 'huggingface', available: ['huggingface'] },
+    pixai: { current: 'huggingface', available: ['huggingface'] },
     taeflux: { current: 'huggingface', available: ['huggingface'] },
   },
   // 统一来源候选行（ModelSourceCard 消费；缺键会渲染 loading 文案）
   model_sources: {
     wd14: [],
+    pixai: [],
     cltagger: [
       {
         kind: 'preset', candidate: null,

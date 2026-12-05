@@ -22,6 +22,7 @@ import {
   _makeFallbackPreset,
   MASK,
   MODEL_DESCRIPTION_KEYS,
+  PIXAI_THRESHOLD_FIELDS,
   SECTION_TO_TAB,
   TAB_LIST,
   TAB_SECTIONS,
@@ -666,6 +667,66 @@ export default function SettingsPage() {
             type="number" min={1} max={64}
             value={draft.cltagger.batch_size}
             onChange={(v) => update('cltagger', 'batch_size', Math.max(1, Number(v) || 1))}
+            className={`${textInputClass} max-w-32`}
+          />
+        </SettingsField>
+      </SettingsSection>
+
+      <SettingsSection id="pixai" title={t('settings.pixai.sectionTitle')}>
+        <SourceSelect
+          opt={catalog?.download_source_options?.pixai}
+          onChange={(s) => void setDownloadSource('pixai', s)}
+        />
+        <ModelSourceCard
+          domain="pixai"
+          title={t('settings.wd14CandidateTitle', { name: catalog?.pixai?.name ?? 'PixAI Tagger' })}
+          helpTooltip={<p>{t('settings.pixai.candidateHelp')}</p>}
+          catalog={catalog}
+          currentValue={draft.pixai.model_id}
+          onSelect={(v) => update('pixai', 'model_id', v)}
+          addDownload={{ repoPlaceholder: 'nocturna/pixai-tagger-v1.0-onnx' }}
+          addLocal={{ dirOnly: true }}
+          t={t}
+        />
+        <div className="grid grid-cols-2 gap-3">
+          {PIXAI_THRESHOLD_FIELDS.map(({ key, labelKey }) => (
+            <SettingsField key={key} label={t(labelKey)}>
+              <SettingsInput
+                type="number" step="0.01" min={0} max={1}
+                value={draft.pixai[key]}
+                onChange={(v) => update('pixai', key, Number(v))}
+                className={`${textInputClass} max-w-32`}
+              />
+            </SettingsField>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <SettingsField label={t('settings.fieldAddCopyright')}>
+            <Bool value={draft.pixai.add_copyright_tag} onChange={(v) => update('pixai', 'add_copyright_tag', v)} />
+          </SettingsField>
+          <SettingsField label={t('settings.fieldAddArtist')} helpTooltip={<p>{t('settings.pixai.styleHelp')}</p>}>
+            <Bool value={draft.pixai.add_style_tag} onChange={(v) => update('pixai', 'add_style_tag', v)} />
+          </SettingsField>
+          <SettingsField label={t('settings.fieldAddMeta')}>
+            <Bool value={draft.pixai.add_meta_tag} onChange={(v) => update('pixai', 'add_meta_tag', v)} />
+          </SettingsField>
+          <SettingsField label={t('settings.fieldAddRating')}>
+            <Bool value={draft.pixai.add_rating_tag} onChange={(v) => update('pixai', 'add_rating_tag', v)} />
+          </SettingsField>
+        </div>
+        <SettingsField label={t('settings.fieldBlacklistTags')} helpTooltip={<p>{t('settings.commaSeparated')}</p>}>
+          <TagListInput
+            value={draft.pixai.blacklist_tags}
+            onChange={(tags) => update('pixai', 'blacklist_tags', tags)}
+            className={textInputClass}
+            commitOnBlur
+          />
+        </SettingsField>
+        <SettingsField label={t('settings.fieldBatchSize')} helpTooltip={<p>{t('settings.pixai.batchSizeHint')}</p>}>
+          <SettingsInput
+            type="number" min={1} max={64}
+            value={draft.pixai.batch_size}
+            onChange={(v) => update('pixai', 'batch_size', Math.max(1, Number(v) || 1))}
             className={`${textInputClass} max-w-32`}
           />
         </SettingsField>

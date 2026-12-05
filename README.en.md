@@ -12,7 +12,7 @@
 
 - **One-stop pipeline**: Booru scraping / curation / preprocessing (dedup · upscale · crop · retouch · [automatic head masks](docs/user-guide/auto-head-mask.en.md)) / tagging / regularization set / training / image-gen testing — all in one browser panel, guided by a stepper.
 - **Three model families**: Anima, Krea 2, and MOSS-Image share the same workflow; switch families right in the training config (weight paths and family defaults are recomputed with an itemized confirmation), options are filtered per family, and one project can hold versions of several families.
-- **Three taggers**: WD14, CLTagger (local ONNX), LLM (OpenAI-compatible, long captions); a trigger word entered once is auto-injected into every caption.
+- **Four taggers**: WD14, CLTagger, PixAI Tagger (local ONNX), LLM (OpenAI-compatible, long captions); a trigger word entered once is auto-injected into every caption.
 - **Separate LLM configuration stores**: presets, ordinary settings, and credentials are stored independently, with built-in template overrides, atomic writes, and backup protection; queued LLM tagging jobs freeze their preset recipe.
 - **Booru scraping**: native Gelbooru / Danbooru (Cloudflare-compatible UA, rate limiting, account auth).
 - **Automatic regularization sets**: reverse-search by your training set's tag distribution + aspect-ratio clustering, or AI priors from the base model (no LoRA needed).

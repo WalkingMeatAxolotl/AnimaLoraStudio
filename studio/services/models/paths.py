@@ -145,6 +145,13 @@ def cltagger_required_files(model_path: str, tag_mapping_path: str) -> tuple[str
 # WD14 模型常驻文件名（HF SmilingWolf/* 仓库顶层都是这两个）。
 WD14_FILES = ("model.onnx", "selected_tags.csv")
 
+# PixAI Tagger v1.0 ONNX。官方 pixai-labs/pixai-tagger-v1.0 只发 transformers
+# 权重（trust_remote_code + timm/torchvision），默认用社区 ONNX 导出：FP16 权重、
+# sigmoid 已在图内，config.json 原样拷自官方仓库（tags / tags_split /
+# category_best_threshold）。用户可在设置里换成别的同结构 repo 或本地目录。
+PIXAI_DEFAULT_REPO = secrets.DEFAULT_PIXAI_MODEL
+PIXAI_FILES = ("model.onnx", "config.json")
+
 # 预处理放大器预设清单。
 #
 # label → 元数据 dict：
@@ -289,6 +296,16 @@ def ccip_model_dir(root: Path, variant: str) -> Path:
     if secrets.is_abs_path(variant):
         return Path(variant)
     return root / "eval" / "ccip" / safe_dir_name(variant)
+
+
+def pixai_target_dir(root: Path, model_id: str) -> Path:
+    """PixAI Tagger 单个 model_id 的本地目录（布局同 WD14：repo 顶层两文件）。
+
+    `model_id` 为绝对路径时（统一来源候选 local 型）直接指向该目录。
+    """
+    if secrets.is_abs_path(model_id):
+        return Path(model_id)
+    return root / "pixai" / safe_dir_name(model_id)
 
 
 def cltagger_target_root(root: Path, model_id: str) -> Path:

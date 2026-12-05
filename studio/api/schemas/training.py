@@ -31,6 +31,22 @@ class CLTaggerOverrides(BaseModel):
     blacklist_tags: Optional[list[str]] = None
 
 
+class PixAIOverrides(BaseModel):
+    """打标页对 PixAI Tagger 设置的「本次任务覆盖」—— 仅在 worker 进程内生效。"""
+    model_id: Optional[str] = None
+    threshold_general: Optional[float] = None
+    threshold_character: Optional[float] = None
+    threshold_copyright: Optional[float] = None
+    threshold_style: Optional[float] = None
+    threshold_meta: Optional[float] = None
+    threshold_rating: Optional[float] = None
+    add_copyright_tag: Optional[bool] = None
+    add_style_tag: Optional[bool] = None
+    add_meta_tag: Optional[bool] = None
+    add_rating_tag: Optional[bool] = None
+    blacklist_tags: Optional[list[str]] = None
+
+
 class LLMTaggerOverrides(BaseModel):
     """打标页对 LLM tagger 设置的「本次任务覆盖」—— 仅在 worker 进程内生效。
 
@@ -66,6 +82,7 @@ class TagJobRequest(BaseModel):
     on_existing: str = "overwrite"
     wd14_overrides: Optional[Wd14Overrides] = None
     cltagger_overrides: Optional[CLTaggerOverrides] = None
+    pixai_overrides: Optional[PixAIOverrides] = None
     llm_overrides: Optional[LLMTaggerOverrides] = None
     # 触发词；空串 / None = 不启用。打标时作为第一个 tag prepend 到 caption，
     # 并记到 version.trigger_word 供页面回显 —— 它是一次打标操作的参数，不外溢

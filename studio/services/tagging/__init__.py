@@ -7,6 +7,7 @@
   - onnx_base.py       原 onnx_tagger_base.py
   - wd14.py            原 wd14_tagger.py
   - cltagger.py        原 cltagger_tagger.py
+  - pixai.py           PixAI Tagger v1.0（ONNX）
   - llm.py             原 llm_tagger.py
   - joycaption.py      原 joycaption_tagger.py
 
@@ -33,6 +34,7 @@ from .cltagger import CLTagger
 from .joycaption import JoyCaptionTagger
 from .llm import LLMTagger, fetch_openai_compatible_models, test_openai_compatible_connection
 from .onnx_base import OnnxTaggerBase, safe_dir_name, silenced_fd_stderr
+from .pixai import PixAITagger
 from .wd14 import WD14Tagger
 
 __all__ = [
@@ -40,6 +42,7 @@ __all__ = [
     "JoyCaptionTagger",
     "LLMTagger",
     "OnnxTaggerBase",
+    "PixAITagger",
     "ProgressFn",
     "SnapshotError",
     "TagResult",

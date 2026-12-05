@@ -1,7 +1,7 @@
 """Tagger 可用性检查（PR-6 commit 1 从 server.py 抽出）。
 
 1 route：
-    GET /api/tagger/{name}/check    检查指定 tagger 是否可用（wd14 / cltagger / llm）
+    GET /api/tagger/{name}/check    检查指定 tagger 是否可用（wd14 / cltagger / pixai / llm）
 """
 from __future__ import annotations
 

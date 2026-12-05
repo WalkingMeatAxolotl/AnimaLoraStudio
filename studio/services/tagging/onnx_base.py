@@ -86,6 +86,23 @@ class OnnxTaggerBase:
     def _get_batch_size_cfg(self) -> int:
         raise NotImplementedError
 
+    def _select_output_names(self, names: list[str]) -> list[str]:
+        """从 session 全部输出里挑要 run 的那些；`_tag_loop` 取第 0 个当分数。
+
+        默认全取（WD14 / CLTagger v1 只有一个输出）。多输出模型（如 PixAI
+        导出带 embedding）覆写它按名字挑，CPU fallback 重建 session 时也会
+        再走一遍，不会退回「全取」。
+        """
+        return names
+
+    def _model_source(self, model_path: Path, gpu_ep: Optional[str]) -> str | bytes:
+        """给 InferenceSession 的模型来源：默认文件路径。
+
+        个别导出含某个 GPU EP 不接受的写法时，子类可覆写返回等价改写后的
+        模型字节；CPU fallback 始终用原文件，不经过这里。
+        """
+        return str(model_path)
+
     # -------------------- session 创建（含 GPU EP fallback） --------------------
 
     def _create_session(self, model_path: Path) -> None:
@@ -124,7 +141,7 @@ class OnnxTaggerBase:
         try:
             with ctx:
                 self._session = ort.InferenceSession(
-                    str(model_path), providers=providers
+                    self._model_source(model_path, gpu_ep), providers=providers
                 )
         except Exception as exc:  # noqa: BLE001
             if not gpu_ep:
@@ -164,7 +181,9 @@ class OnnxTaggerBase:
                     onnxruntime_setup.record_cuda_load_error(None)
 
         self._input_name = self._session.get_inputs()[0].name
-        self._output_names = [o.name for o in self._session.get_outputs()]
+        self._output_names = self._select_output_names(
+            [o.name for o in self._session.get_outputs()]
+        )
 
     def _fallback_to_cpu_session(self) -> bool:
         """CUDA 推理失败后降 CPU 重建 session；成功返回 True。
@@ -190,7 +209,9 @@ class OnnxTaggerBase:
                 str(self._model_path), providers=["CPUExecutionProvider"]
             )
             self._input_name = self._session.get_inputs()[0].name
-            self._output_names = [o.name for o in self._session.get_outputs()]
+            self._output_names = self._select_output_names(
+                [o.name for o in self._session.get_outputs()]
+            )
             onnxruntime_setup.record_cuda_load_error(
                 "CUDA 推理时发生 cuBLAS / CUDA 错误，已自动降级 CPU 运行"
             )
@@ -227,6 +248,11 @@ class OnnxTaggerBase:
             providers = list(self._session.get_providers())
             if "CUDAExecutionProvider" not in providers:
                 return 1
+            # 导出时 batch 维写死成整数（如 1×3×H×W）的模型，喂更大 batch 会
+            # 直接 INVALID_ARGUMENT；动态维是字符串 / None，不受限。
+            batch_dim = self._session.get_inputs()[0].shape[0]
+            if isinstance(batch_dim, int) and batch_dim > 0:
+                n = min(n, batch_dim)
         return n
 
     def _preprocess_one_safe(

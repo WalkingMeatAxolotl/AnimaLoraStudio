@@ -445,6 +445,25 @@ export interface CLTaggerConfig {
   batch_size: number
 }
 
+/** PixAI Tagger v1.0（ONNX）。六类阈值默认 = 官方 category_best_threshold。 */
+export interface PixAIConfig {
+  /** HF repo id 或本地绝对目录（含 model.onnx + config.json）。 */
+  model_id: string
+  threshold_general: number
+  threshold_character: number
+  threshold_copyright: number
+  threshold_style: number
+  threshold_meta: number
+  threshold_rating: number
+  add_copyright_tag: boolean
+  /** style 类 = 画师名。 */
+  add_style_tag: boolean
+  add_meta_tag: boolean
+  add_rating_tag: boolean
+  blacklist_tags: string[]
+  batch_size: number
+}
+
 /** 系统 tab「环境」section 的只读概览。 */
 export interface EnvSummary {
   python_version: string
@@ -730,6 +749,7 @@ export interface Secrets {
   llm_tagger: LLMTaggerConfig
   wd14: WD14Config
   cltagger: CLTaggerConfig
+  pixai: PixAIConfig
   models: ModelsConfig
   queue: QueueConfig
   generate: GenerateSecretsConfig
@@ -846,6 +866,14 @@ export interface WD14Catalog {
   repo: string
   current_model_id: string
   variants: WD14VariantInfo[]
+}
+
+export interface PixAICatalog {
+  id: 'pixai'
+  name: string
+  description: string
+  repo: string
+  current_model_id: string
 }
 
 export interface CLTaggerVariantInfo {
@@ -1020,6 +1048,7 @@ export interface ModelsCatalog {
   moss_vae?: VaeCatalog
   wd14: WD14Catalog
   cltagger: CLTaggerCatalog
+  pixai?: PixAICatalog
   eval_metrics?: EvalMetricsCatalog
   /** 评估指标 registry（Settings 复选框列表）。 */
   eval_metric_catalog?: EvalMetricCatalogItem[]
@@ -1430,7 +1459,7 @@ export interface DuplicateApplyResult {
 
 // ---- tagging (PP4) --------------------------------------------------------
 
-export type TaggerName = 'wd14' | 'cltagger' | 'joycaption' | 'llm'
+export type TaggerName = 'wd14' | 'cltagger' | 'pixai' | 'joycaption' | 'llm'
 
 export interface TaggerStatus {
   name: TaggerName
@@ -3045,6 +3074,9 @@ export const api = {
         add_quality_tag?: boolean | null
         blacklist_tags?: string[] | null
       }
+      pixai_overrides?: Partial<{
+        [K in Exclude<keyof PixAIConfig, 'batch_size'>]: PixAIConfig[K] | null
+      }>
       // current_preset 切换 active preset；其他字段覆盖 preset 同名字段。
       // api_key / model_ids / id / label / builtin 不允许 override。
       // PR #34 (P0-2) 的 `_output_format` 被本次重构吸收 — preset 自己有 output_format 字段。

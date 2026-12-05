@@ -74,6 +74,7 @@ from .paths import (
     HEAD_DETECTOR_REVISION,
     HEAD_DETECTOR_SHA256,
     HEAD_DETECTOR_SIZE,
+    PIXAI_FILES,
     TAEFLUX_FILES,
     TAEFLUX_REPO,
     UPSCALER_EXTS,
@@ -89,6 +90,7 @@ from .paths import (
     head_detector_target,
     flux2_vae_target,
     models_root,
+    pixai_target_dir,
     qwen_image_vae_target,
     selected_upscaler,
     taeflux_dir,
@@ -715,6 +717,27 @@ def download_wd14(
     return ok
 
 
+def download_pixai(
+    model_id: str,
+    root: Optional[Path] = None,
+    *,
+    on_log: TaskLogLike = _DEFAULT_LOG,
+) -> bool:
+    """下载 PixAI Tagger 单个 model_id 的两个文件到 `{models_root}/pixai/{safe_id}/`。
+
+    只有 HF 源：官方与社区 ONNX 导出在魔搭都没有镜像。
+    """
+    r = root or models_root()
+    target = pixai_target_dir(r, model_id)
+    target.mkdir(parents=True, exist_ok=True)
+    on_log(msg("download.pixai", model_id=model_id, target=target))
+    ok = True
+    for f in PIXAI_FILES:
+        if not _sources.download_flat(model_id, f, target / f, on_log=on_log):
+            ok = False
+    return ok
+
+
 def download_eval_model(
     kind: str,
     model_id: str,
@@ -996,7 +1019,7 @@ def delete_asset(model_id: str, variant: Optional[str] = None) -> None:
 
     目标路径全部由服务端 target 函数解析——不接受任意路径；对应 key 的
     下载进行中拒绝。覆盖下载中心全部资产 id：训练模型区（主模型 variant /
-    VAE / 文本编码器 / tokenizer）、打标（wd14 / cltagger）、eval 指标
+    VAE / 文本编码器 / tokenizer）、打标（wd14 / cltagger / pixai）、eval 指标
     （clip / dino / ccip）、放大器（预设 + 自定义文件名）。文件被占用
     （模型已加载 / 训练中）时 OSError 原样转可操作报错。
     """
@@ -1042,6 +1065,13 @@ def delete_asset(model_id: str, variant: Optional[str] = None) -> None:
             raise ValueError("wd14 需要 variant=model_id")
         key = f"wd14:{variant}"
         target = wd14_target_dir(root, variant)
+    elif model_id == "pixai":
+        if not variant:
+            raise ValueError("pixai 需要 variant=model_id")
+        if secrets.is_abs_path(variant):
+            raise ValueError("本地 PixAI 目录不能从 UI 删除")
+        key = f"pixai:{variant}"
+        target = pixai_target_dir(root, variant)
     elif model_id == "cltagger":
         preset = CLTAGGER_VERSIONS.get(variant or "")
         if preset is None:
@@ -1240,6 +1270,14 @@ def trigger(model_id: str, variant: Optional[str] = None) -> str:
         key = f"wd14:{variant}"
         start_download_async(
             key, lambda log: download_wd14(variant, root, on_log=log)
+        )
+        return key
+    if model_id == "pixai":
+        if not variant:
+            raise ValueError("pixai 需要 variant=model_id")
+        key = f"pixai:{variant}"
+        start_download_async(
+            key, lambda log: download_pixai(variant, root, on_log=log)
         )
         return key
     if model_id in ("eval_clip", "eval_dino"):

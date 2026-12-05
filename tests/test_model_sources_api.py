@@ -542,3 +542,47 @@ def test_head_detector_rejects_unregistered_absolute_and_traversal(
     assert client.post(
         "/api/head-detectors/select", json={"identity": "../outside.onnx"}
     ).status_code == 400
+
+
+# ---------------------------------------------------------------------------
+# PixAI Tagger（repo 型目录资产，同 WD14 口径）
+# ---------------------------------------------------------------------------
+
+
+def test_pixai_preset_row_and_hf_only_source(client: TestClient) -> None:
+    cat = client.get("/api/models/catalog").json()
+    rows = _rows(cat, "pixai")
+    assert [(r["kind"], r["value"]) for r in rows] == [
+        ("preset", secrets.DEFAULT_PIXAI_MODEL),
+    ]
+    assert rows[0]["download_id"] == "pixai"
+    assert rows[0]["status_key"] == f"pixai:{secrets.DEFAULT_PIXAI_MODEL}"
+    assert rows[0]["is_current"] is True
+    assert rows[0]["size_estimate"] > 0
+    assert [f["name"] for f in rows[0]["files"]] == ["model.onnx", "config.json"]
+    assert cat["download_source_options"]["pixai"]["available"] == ["huggingface"]
+
+
+def test_pixai_local_requires_both_files(client: TestClient, tmp_path: Path) -> None:
+    d = tmp_path / "pixai-local"
+    d.mkdir()
+    (d / "model.onnx").write_bytes(b"onnx")
+    res = client.post("/api/model-sources/pixai", json={"kind": "local", "path": str(d)})
+    assert res.status_code == 400  # 缺 config.json
+
+    (d / "config.json").write_text("{}", encoding="utf-8")
+    res = client.post("/api/model-sources/pixai", json={"kind": "local", "path": str(d)})
+    assert res.status_code == 200
+    local = [r for r in _rows(res.json(), "pixai") if r["kind"] == "local"]
+    assert len(local) == 1 and local[0]["exists"] is True
+    assert local[0]["deletable"] is False
+
+
+def test_pixai_remove_current_falls_back_to_default(client: TestClient) -> None:
+    client.post("/api/model-sources/pixai", json={"kind": "download", "repo": "Custom/pixai-fp32"})
+    secrets.update({"pixai": {"model_id": "Custom/pixai-fp32"}})
+    client.request(
+        "DELETE", "/api/model-sources/pixai",
+        json={"kind": "download", "repo": "Custom/pixai-fp32"},
+    )
+    assert secrets.load().pixai.model_id == secrets.DEFAULT_PIXAI_MODEL

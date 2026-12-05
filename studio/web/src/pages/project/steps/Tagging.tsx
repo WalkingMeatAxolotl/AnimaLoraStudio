@@ -7,6 +7,7 @@ import {
   type Job,
   type CLTaggerConfig,
   type LLMTaggerConfig,
+  type PixAIConfig,
   type ProjectDetail,
   type TaggerName,
   type TaggerStatus,
@@ -26,6 +27,7 @@ import { TagListInput } from '../../../components/TagsInput'
 import StepShell from '../../../components/StepShell'
 import { useToast } from '../../../components/Toast'
 import { ModelSourceCard, SourceSelect } from '../../tools/settings/modelCards'
+import { PIXAI_THRESHOLD_FIELDS } from '../../tools/settings/constants'
 import { useSettingsData } from '../../../lib/SettingsData'
 import { useSettingsDrawer } from '../../../lib/SettingsDrawer'
 import { useEventStream } from '../../../lib/useEventStream'
@@ -57,6 +59,24 @@ type CLTaggerForm = {
   add_rating_tag: boolean
   add_quality_tag: boolean
   blacklist_tags: string[]
+}
+
+// PixAI 本次覆盖 = 除 batch_size 外的全部字段（batch 属于机器配置，只在设置页改）。
+type PixAIForm = Omit<PixAIConfig, 'batch_size'>
+
+function fromPixAIConfig(cfg: PixAIConfig): PixAIForm {
+  const { batch_size: _batch, ...form } = cfg
+  void _batch
+  return { ...form, blacklist_tags: [...cfg.blacklist_tags] }
+}
+
+// form 与 defaults 不同的字段（数组按内容比）—— PixAI 的 dirty 判定与覆盖构建共用。
+function changedFields<T extends object>(form: T, defaults: T): Partial<T> {
+  const out: Partial<T> = {}
+  for (const k of Object.keys(form) as (keyof T)[]) {
+    if (JSON.stringify(form[k]) !== JSON.stringify(defaults[k])) out[k] = form[k]
+  }
+  return out
 }
 
 function fromConfig(cfg: WD14Config): Wd14Form {
@@ -121,12 +141,14 @@ export default function TaggingPage() {
   // 的改动关上抽屉立即回流本页（不再持有 mount 时的一次性 getSecrets 快照）。
   const wd14Defaults: WD14Config | null = secrets?.wd14 ?? null
   const cltaggerDefaults: CLTaggerConfig | null = secrets?.cltagger ?? null
+  const pixaiDefaults: PixAIForm | null = secrets?.pixai ? fromPixAIConfig(secrets.pixai) : null
   const llmDefaults: LLMTaggerConfig | null = secrets?.llm_tagger ?? null
 
   // form 是"本次运行覆盖"草稿（不落盘）。defaults 更新时：未改动（与上一份
   // defaults 相等）→ 跟随刷新；改过 → 保留用户输入。
   const [wd14Form, setWd14Form] = useState<Wd14Form | null>(null)
   const [cltaggerForm, setCltaggerForm] = useState<CLTaggerForm | null>(null)
+  const [pixaiForm, setPixaiForm] = useState<PixAIForm | null>(null)
   // LLM 瘦身后本次覆盖只剩预设选择；编辑字段一律走 LLMPresetEditorModal。
   const [llmPresetId, setLlmPresetId] = useState<string | null>(null)
   const llmPresetTouchedRef = useRef(false)
@@ -146,7 +168,9 @@ export default function TaggingPage() {
   )
 
   // secrets 回流时同步 form：初始化 + 未改动跟随（比较基准 = 上一份 defaults）。
-  const prevTaggerDefaultsRef = useRef<{ wd14?: WD14Config; cltagger?: CLTaggerConfig }>({})
+  const prevTaggerDefaultsRef = useRef<{
+    wd14?: WD14Config; cltagger?: CLTaggerConfig; pixai?: PixAIConfig
+  }>({})
   useEffect(() => {
     if (!secrets) return
     const prev = prevTaggerDefaultsRef.current
@@ -158,7 +182,13 @@ export default function TaggingPage() {
       !f || (prev.cltagger && JSON.stringify(f) === JSON.stringify(fromCLTaggerConfig(prev.cltagger)))
         ? fromCLTaggerConfig(secrets.cltagger)
         : f)
-    prevTaggerDefaultsRef.current = { wd14: secrets.wd14, cltagger: secrets.cltagger }
+    setPixaiForm((f) =>
+      !f || (prev.pixai && JSON.stringify(f) === JSON.stringify(fromPixAIConfig(prev.pixai)))
+        ? fromPixAIConfig(secrets.pixai)
+        : f)
+    prevTaggerDefaultsRef.current = {
+      wd14: secrets.wd14, cltagger: secrets.cltagger, pixai: secrets.pixai,
+    }
   }, [secrets])
 
   // LLM 预设选择：用户没手动切过就跟随全局默认；切过则保留（预设被删时回退默认）。
@@ -181,6 +211,8 @@ export default function TaggingPage() {
         ? availabilityOverrides(cltaggerForm, cltaggerDefaults, [
             'model_id', 'model_path', 'tag_mapping_path',
           ])
+        : tagger === 'pixai'
+          ? availabilityOverrides(pixaiForm, pixaiDefaults, ['model_id'])
         : tagger === 'llm' && llmPresetId && llmDefaults && llmPresetId !== llmDefaults.current_preset
           ? { current_preset: llmPresetId }
           : undefined,
@@ -250,6 +282,7 @@ export default function TaggingPage() {
   const taggerDesc =
     tagger === 'wd14' ? t('tag.wd14Desc')
       : tagger === 'cltagger' ? t('tag.cltaggerDesc')
+        : tagger === 'pixai' ? t('tag.pixaiDesc')
         : tagger === 'llm' ? t('tag.llmDesc')
           : ''
 
@@ -302,7 +335,9 @@ export default function TaggingPage() {
       ? ((lastParams.wd14_overrides as { model_id?: string } | undefined)?.model_id ?? null)
       : lastTagger === 'cltagger'
         ? ((lastParams.cltagger_overrides as { model_id?: string } | undefined)?.model_id ?? null)
-        : null
+        : lastTagger === 'pixai'
+          ? ((lastParams.pixai_overrides as { model_id?: string } | undefined)?.model_id ?? null)
+          : null
   const lastPresetId = lastTagger === 'llm'
     ? ((lastParams.llm_overrides as { current_preset?: string } | undefined)?.current_preset ?? null)
     : null
@@ -354,6 +389,12 @@ export default function TaggingPage() {
     return Object.keys(out).length ? out : undefined
   }
 
+  const buildPixAIOverrides = (): Record<string, unknown> | undefined => {
+    if (!pixaiForm || !pixaiDefaults) return undefined
+    const out = changedFields(pixaiForm, pixaiDefaults)
+    return Object.keys(out).length ? out : undefined
+  }
+
   // LLM 本次覆盖只剩预设选择：选了非全局默认的预设才发 current_preset override。
   const buildLLMOverrides = (): Record<string, unknown> | undefined => {
     if (!llmPresetId || !llmDefaults) return undefined
@@ -369,13 +410,14 @@ export default function TaggingPage() {
     try {
       const wd14_overrides = tagger === 'wd14' ? buildWd14Overrides() : undefined
       const cltagger_overrides = tagger === 'cltagger' ? buildCLTaggerOverrides() : undefined
+      const pixai_overrides = tagger === 'pixai' ? buildPixAIOverrides() : undefined
       const llm_overrides = tagger === 'llm' ? buildLLMOverrides() : undefined
-      const overrides = wd14_overrides ?? cltagger_overrides ?? llm_overrides
+      const overrides = wd14_overrides ?? cltagger_overrides ?? pixai_overrides ?? llm_overrides
       const trigger = triggerWord.trim()
       const j = await api.startTag(project.id, activeVersion.id, {
         tagger, on_existing: onExisting,
         scope,
-        wd14_overrides, cltagger_overrides, llm_overrides,
+        wd14_overrides, cltagger_overrides, pixai_overrides, llm_overrides,
         // 传 trigger 永远，让 server 决定是否落库（与现有值比较），空串显式清空
         trigger_word: trigger,
       })
@@ -502,7 +544,9 @@ export default function TaggingPage() {
                       <Button
                         variant="ghost"
                         size="xs"
-                        onClick={() => settingsDrawer.open({ section: tagger === 'cltagger' ? 'cltagger' : 'wd14' })}
+                        onClick={() => settingsDrawer.open({
+                          section: tagger === 'cltagger' || tagger === 'pixai' ? tagger : 'wd14',
+                        })}
                       >
                         {t('tag.goDownload')}
                       </Button>
@@ -519,6 +563,7 @@ export default function TaggingPage() {
                 >
                   <option value="wd14">{t('tag.taggerWd14')}</option>
                   <option value="cltagger">{t('tag.taggerCltagger')}</option>
+                  <option value="pixai">{t('tag.taggerPixai')}</option>
                   <option value="llm">{t('tag.taggerLlm')}</option>
                 </Select>
               </TagField>
@@ -631,6 +676,35 @@ export default function TaggingPage() {
                       }
                       addDownload={{ repoPlaceholder: 'cella110n/cl_tagger' }}
                       addLocal={{ secondFileKey: 'tag_mapping_path' }}
+                      t={t}
+                    />
+                  </div>
+                )
+              }
+            />
+          )}
+
+          {tagger === 'pixai' && (
+            <PixAIPanel
+              form={pixaiForm}
+              defaults={pixaiDefaults}
+              onChange={setPixaiForm}
+              disabled={false}
+              downloadCenter={
+                pixaiForm && (
+                  <div className="flex flex-col gap-3">
+                    <SourceSelect
+                      opt={catalog?.download_source_options?.pixai}
+                      onChange={(s) => void setDownloadSource('pixai', s)}
+                    />
+                    <ModelSourceCard
+                      domain="pixai"
+                      title={t('settings.wd14CandidateTitle', { name: catalog?.pixai?.name ?? 'PixAI Tagger' })}
+                      catalog={catalog}
+                      currentValue={pixaiForm.model_id}
+                      onSelect={(id) => setPixaiForm({ ...pixaiForm, model_id: id })}
+                      addDownload={{ repoPlaceholder: 'nocturna/pixai-tagger-v1.0-onnx' }}
+                      addLocal={{ dirOnly: true }}
                       t={t}
                     />
                   </div>
@@ -881,6 +955,84 @@ function CLTaggerPanel({
               <TagFieldCheckbox label="quality" checked={form.add_quality_tag} disabled={disabled} onChange={(v) => onChange({ ...form, add_quality_tag: v })} />
             </div>
           </TagField>
+          <TagField label={t('settings.fieldBlacklistTags')}>
+            <TagListInput
+              ariaLabel={t('settings.fieldBlacklistTags')}
+              value={form.blacklist_tags}
+              placeholder={t('tag.blacklistPlaceholder2')}
+              disabled={disabled}
+              onChange={(tags) => onChange({ ...form, blacklist_tags: tags })}
+              className={controlClassName({
+                size: 'sm', surface: 'canvas', mono: true,
+                className: JSON.stringify(form.blacklist_tags) !== JSON.stringify(defaults.blacklist_tags)
+                  ? 'border-warn' : '',
+              })}
+            />
+          </TagField>
+        </div>
+      </AdvancedSection>
+    </>
+  )
+}
+
+// PixAI：主卡放通用 / 角色阈值（与 WD14 / CLTagger 同位），其余四类的开关 +
+// 阈值、下载中心、黑名单收进高级参数。
+function PixAIPanel({
+  form, defaults, onChange, disabled, downloadCenter,
+}: {
+  form: PixAIForm | null
+  defaults: PixAIForm | null
+  onChange: (f: PixAIForm) => void
+  disabled: boolean
+  downloadCenter?: React.ReactNode
+}) {
+  const { t } = useTranslation()
+  if (!form || !defaults) {
+    return (
+      <Card as="section" padding="sm" className="shrink-0 text-xs text-fg-tertiary">
+        {t('tag.pixaiLoading')}
+      </Card>
+    )
+  }
+
+  const dirty = Object.keys(changedFields(form, defaults)).length > 0
+  const mainThresholds = PIXAI_THRESHOLD_FIELDS.slice(0, 2)
+  const extraThresholds = PIXAI_THRESHOLD_FIELDS.slice(2)
+  const thresholdField = ({ key, labelKey }: (typeof PIXAI_THRESHOLD_FIELDS)[number]) => (
+    <TagFieldNumber
+      key={key}
+      label={t(labelKey)}
+      value={form[key]}
+      base={defaults[key]}
+      min={0} max={1} step={0.01}
+      disabled={disabled}
+      onChange={(v) => onChange({ ...form, [key]: v })}
+    />
+  )
+
+  return (
+    <>
+      <Card as="section" padding="md" className="flex shrink-0 flex-col gap-2 text-sm">
+        <PanelHeader dirty={dirty} onRestore={() => onChange(defaults)} disabled={disabled} />
+        <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
+          {mainThresholds.map(thresholdField)}
+        </div>
+      </Card>
+
+      <AdvancedSection>
+        <div className="flex flex-col gap-3">
+          {downloadCenter}
+          <TagField label={t('tag.cltaggerExtraTags')} helpTooltip={t('tag.pixaiExtraTagsHint')}>
+            <div className="flex items-center gap-4 flex-wrap py-0.5">
+              <TagFieldCheckbox label="copyright" checked={form.add_copyright_tag} disabled={disabled} onChange={(v) => onChange({ ...form, add_copyright_tag: v })} />
+              <TagFieldCheckbox label="artist" checked={form.add_style_tag} disabled={disabled} onChange={(v) => onChange({ ...form, add_style_tag: v })} />
+              <TagFieldCheckbox label="meta" checked={form.add_meta_tag} disabled={disabled} onChange={(v) => onChange({ ...form, add_meta_tag: v })} />
+              <TagFieldCheckbox label="rating" checked={form.add_rating_tag} disabled={disabled} onChange={(v) => onChange({ ...form, add_rating_tag: v })} />
+            </div>
+          </TagField>
+          <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
+            {extraThresholds.map(thresholdField)}
+          </div>
           <TagField label={t('settings.fieldBlacklistTags')}>
             <TagListInput
               ariaLabel={t('settings.fieldBlacklistTags')}
@@ -1254,6 +1406,7 @@ function TagStatusRow({ label, children }: { label: string; children: React.Reac
 function taggerLabel(name: string | null, t: TFunction): string {
   if (name === 'wd14') return t('tag.taggerWd14Short')
   if (name === 'cltagger') return t('tag.taggerCltaggerShort')
+  if (name === 'pixai') return t('tag.taggerPixaiShort')
   if (name === 'llm') return t('tag.taggerLlmShort')
   return name ?? ''
 }
